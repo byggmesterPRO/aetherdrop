@@ -56,13 +56,13 @@ Customize the radial menu to organize operations according to your workflow.
 
 Copy or drag a supported video link (YouTube, TikTok, Instagram, X, Facebook), press `Ctrl + Alt + Space`, pick your quality (`1080p`, `720p`, `480p`, `Best`, or `MP3`), and AetherDrop downloads it locally via `yt-dlp`.
 
-![image](https://github.com/xyris-co/aetherdrop/blob/fcaf91f38c252a4f3c6dc5a61b57556181273e86/guide-video-download-dark.gif)
+![image](https://github.com/xyris-co/aetherdrop/blob/f6748235d8c2b97f7333baa372fecad687405ebf/guide-video-download.gif)
 
 ### 8. Add custom commands, scripts & apps to the Orbit
 
 Turn the radial wheel into your personal launcher and automation hub. From **Settings → Wheel**, add your own **Apps (`APP`)**, **Console commands (`CMD`)**, or **Batch scripts (`BAT`)** with dynamic file placeholders (`{file}`, `{files}`, `{dir}`, `{name}`, `{stem}`, `{ext}`), then trigger them on any dropped file straight from the Orbit.
 
-![image](https://github.com/xyris-co/aetherdrop/blob/fcaf91f38c252a4f3c6dc5a61b57556181273e86/guide-custom-actions-dark.gif)
+![image](https://github.com/xyris-co/aetherdrop/blob/f6748235d8c2b97f7333baa372fecad687405ebf/guide-custom-actions.gif)
 
 ---
 
