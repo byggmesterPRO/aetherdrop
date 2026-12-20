@@ -1,0 +1,18 @@
+[package]
+name = "aetherdrop-conversion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aetherdrop-core = { workspace = true }
+image = { workspace = true }
+lopdf = { workspace = true }
+resvg = { workspace = true }
+usvg = { workspace = true }
+tiny-skia = { workspace = true }
+rustfft = { workspace = true }
+hound = { workspace = true }
+flate2 = { workspace = true }
+base64 = { workspace = true }
+zip = { workspace = true }

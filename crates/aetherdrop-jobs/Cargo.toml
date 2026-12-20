@@ -1,0 +1,10 @@
+[package]
+name = "aetherdrop-jobs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aetherdrop-core = { workspace = true }
+chrono = { workspace = true }
+parking_lot = { workspace = true }

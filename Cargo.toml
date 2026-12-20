@@ -1,0 +1,87 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aetherdrop-core",
+    "crates/aetherdrop-infrastructure",
+    "crates/aetherdrop-jobs",
+    "crates/aetherdrop-windows",
+    "crates/aetherdrop-conversion",
+    "crates/aetherdrop-tools",
+    "crates/aetherdrop-ui",
+    "crates/aetherdrop-app",
+    "crates/aetherdrop-shellmenu",
+]
+
+[workspace.package]
+version = "1.0.5"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+aetherdrop-core = { path = "crates/aetherdrop-core" }
+aetherdrop-infrastructure = { path = "crates/aetherdrop-infrastructure" }
+aetherdrop-jobs = { path = "crates/aetherdrop-jobs" }
+aetherdrop-windows = { path = "crates/aetherdrop-windows" }
+aetherdrop-conversion = { path = "crates/aetherdrop-conversion" }
+aetherdrop-tools = { path = "crates/aetherdrop-tools" }
+aetherdrop-ui = { path = "crates/aetherdrop-ui" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+flate2 = "1"
+chrono = { version = "0.4", features = ["serde"] }
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+once_cell = "1"
+image = { version = "0.25", default-features = false, features = [
+    "png", "jpeg", "webp", "bmp", "tiff", "gif", "tga", "qoi", "dds", "ico", "pnm", "hdr", "exr", "ff"
+] }
+lopdf = "0.34"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tar = "0.4"
+rqrr = "0.9"
+rustfft = "6"
+resvg = "0.44"
+tiny-skia = "0.11"
+usvg = "0.44"
+hound = "3.5"
+
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_RestartManager",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_SystemServices",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Controls",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Imaging",
+    "Win32_Storage_FileSystem",
+    "Win32_Security",
+    "Win32_System_Variant",
+    "Win32_Media_MediaFoundation",
+    "Foundation_Numerics",
+    "implement",
+] }
+windows-core = "0.58"

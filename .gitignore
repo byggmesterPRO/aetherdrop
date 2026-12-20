@@ -1,0 +1,15 @@
+# Rust build artifacts & packaged distributions (installers go to GitHub Releases)
+target/
+dist/
+
+# Logs and local secrets
+*.log
+.env
+.env.*
+
+# Editor / OS temporary files
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

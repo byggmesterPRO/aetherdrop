@@ -1,0 +1,13 @@
+[package]
+name = "aetherdrop-shellmenu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aetherdrop_shellmenu"
+crate-type = ["cdylib"]
+
+[dependencies]
+windows = { workspace = true }
+windows-core = { workspace = true }

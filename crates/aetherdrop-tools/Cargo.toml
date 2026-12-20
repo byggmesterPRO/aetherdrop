@@ -1,0 +1,22 @@
+[package]
+name = "aetherdrop-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aetherdrop-core = { workspace = true }
+aetherdrop-conversion = { workspace = true }
+aetherdrop-infrastructure = { workspace = true }
+aetherdrop-windows = { workspace = true }
+image = { workspace = true }
+zip = { workspace = true }
+tar = { workspace = true }
+flate2 = { workspace = true }
+rqrr = { workspace = true }
+parking_lot = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+
+[dev-dependencies]
+aetherdrop-jobs = { workspace = true }

@@ -1,0 +1,21 @@
+[package]
+name = "aetherdrop-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "AetherDrop"
+path = "src/main.rs"
+
+[dependencies]
+aetherdrop-core = { workspace = true }
+aetherdrop-infrastructure = { workspace = true }
+aetherdrop-jobs = { workspace = true }
+aetherdrop-windows = { workspace = true }
+aetherdrop-conversion = { workspace = true }
+aetherdrop-tools = { workspace = true }
+aetherdrop-ui = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+windows = { workspace = true }

@@ -1,0 +1,15 @@
+[package]
+name = "aetherdrop-windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aetherdrop-core = { workspace = true }
+aetherdrop-infrastructure = { workspace = true }
+windows = { workspace = true }
+windows-core = { workspace = true }
+parking_lot = { workspace = true }
+crossbeam-channel = { workspace = true }
+once_cell = { workspace = true }
+chrono = { workspace = true }
