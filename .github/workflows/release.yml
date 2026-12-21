@@ -29,13 +29,17 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace --locked
 
+      - name: Fetch and verify pinned third-party tools (SHA-256)
+        shell: pwsh
+        run: .\scripts\fetch-tools.ps1 -OutDir dist\verified-tools
+
       - name: Build release binaries and Inno Setup installer
         shell: pwsh
         run: |
           if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
             choco install innosetup --no-progress -y
           }
-          .\package-release.ps1 -Installer
+          .\package-release.ps1 -Installer -ToolsDir dist\verified-tools -ToolChecksums dist\verified-tools\SHA256SUMS.txt
 
       - name: Smoke test CLI flags
         shell: pwsh
