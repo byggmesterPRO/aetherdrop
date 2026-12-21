@@ -2,12 +2,14 @@ param(
     [switch]$Offline,
     [switch]$SkipBuild,
     [switch]$Installer,
-    [string]$OutDir = ""
+    [string]$OutDir = "",
+    [string]$ToolsDir = "",
+    [string]$ToolChecksums = ""
 )
 
 $ErrorActionPreference = "Stop"
 
-# Refresh PATH so cargo + WinLibs MinGW tools are always found
+# Refresh PATH so cargo + build tools are found
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $machPath = [Environment]::GetEnvironmentVariable("Path", "Machine")
 $env:PATH = "$userPath;$machPath;$env:USERPROFILE\.cargo\bin"
@@ -17,113 +19,90 @@ if ([string]::IsNullOrWhiteSpace($OutDir)) {
     $OutDir = Join-Path $root "dist\AetherDrop"
 }
 
-function Find-ToolBinary([string]$Name, [string[]]$ExtraDirs) {
-    # 1. PATH
-    $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+# Read workspace version from Cargo.toml so installer metadata never drifts
+$cargoToml = Get-Content -Path (Join-Path $root "Cargo.toml") -Raw
+$appVersion = "1.0.6"
+if ($cargoToml -match '(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') {
+    $appVersion = $Matches[1]
+}
+$numericVersion = "$appVersion.0"
+
+function Find-Iscc {
+    $cmd = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd -and (Test-Path $cmd.Source)) {
         return $cmd.Source
     }
-    # 2. Extra directories
-    foreach ($d in $ExtraDirs) {
-        if ($d -and (Test-Path $d)) {
-            $candidate = Join-Path $d $Name
-            if (Test-Path $candidate) { return $candidate }
-        }
-    }
-    # 3. WinGet Packages
-    $pkgs = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
-    if (Test-Path $pkgs) {
-        $found = Get-ChildItem -Path $pkgs -Recurse -Filter $Name -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($found) { return $found.FullName }
+    foreach ($d in @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6"),
+        "C:\Program Files (x86)\Inno Setup 6",
+        "C:\Program Files\Inno Setup 6"
+    )) {
+        $candidate = Join-Path $d "ISCC.exe"
+        if (Test-Path $candidate) { return $candidate }
     }
     return $null
 }
 
-function Sync-BundledTools([string]$TargetToolsDir) {
+function Read-ChecksumMap([string]$Path) {
+    $map = @{}
+    foreach ($line in Get-Content -Path $Path) {
+        $trimmed = $line.Trim()
+        if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
+        if ($trimmed -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
+            $map[$Matches[2].Trim()] = $Matches[1].ToLowerInvariant()
+        } else {
+            throw "Invalid SHA-256 checksum line in ${Path}: $trimmed"
+        }
+    }
+    return $map
+}
+
+function Sync-VerifiedTools([string]$SourceToolsDir, [string]$ChecksumsPath, [string]$TargetToolsDir) {
+    if ([string]::IsNullOrWhiteSpace($SourceToolsDir)) {
+        return
+    }
+    if (-not (Test-Path $SourceToolsDir)) {
+        throw "ToolsDir not found: $SourceToolsDir"
+    }
+    if ([string]::IsNullOrWhiteSpace($ChecksumsPath) -or -not (Test-Path $ChecksumsPath)) {
+        throw "Refusing to bundle unverified third-party binaries. Provide -ToolChecksums with pinned SHA-256 digests."
+    }
+
+    $expected = Read-ChecksumMap $ChecksumsPath
     New-Item -ItemType Directory -Force -Path $TargetToolsDir | Out-Null
 
-    # FFmpeg + FFprobe
-    $ffExtra = @("C:\ffmpeg\bin", "C:\Program Files\ffmpeg\bin", "C:\ProgramData\chocolatey\bin")
-    foreach ($bin in @("ffmpeg.exe", "ffprobe.exe")) {
-        $src = Find-ToolBinary $bin $ffExtra
-        if ($src) {
-            $dst = Join-Path $TargetToolsDir $bin
-            if (-not (Test-Path $dst) -or (Get-Item $dst).Length -ne (Get-Item $src).Length) {
-                Copy-Item -Path $src -Destination $dst -Force
-                Write-Host "  + Bundled $bin from $src"
-            } else {
-                Write-Host "  = $bin already up to date"
+    foreach ($bin in @("ffmpeg.exe", "ffprobe.exe", "ExifTool.exe", "yt-dlp.exe")) {
+        $src = Join-Path $SourceToolsDir $bin
+        if (-not (Test-Path $src)) {
+            continue
+        }
+        if (-not $expected.ContainsKey($bin)) {
+            throw "Missing pinned SHA-256 checksum for $bin in $ChecksumsPath"
+        }
+        $actual = (Get-FileHash -Path $src -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $expected[$bin]) {
+            throw "SHA-256 mismatch for ${bin}: expected $($expected[$bin]), got $actual"
+        }
+        Copy-Item -Path $src -Destination (Join-Path $TargetToolsDir $bin) -Force
+        Write-Host "  + Verified and bundled $bin (sha256:$actual)" -ForegroundColor Green
+
+        if ($bin -eq "ExifTool.exe") {
+            $etFilesSrc = Join-Path $SourceToolsDir "exiftool_files"
+            if (Test-Path $etFilesSrc) {
+                $etFilesDst = Join-Path $TargetToolsDir "exiftool_files"
+                if (Test-Path $etFilesDst) { Remove-Item -Recurse -Force $etFilesDst }
+                Copy-Item -Path $etFilesSrc -Destination $etFilesDst -Recurse -Force
+                Write-Host "  + Bundled exiftool_files\"
             }
-        } else {
-            Write-Warning "$bin was not found on this machine."
         }
-    }
-
-    # ExifTool + sibling exiftool_files folder
-    $etExtra = @(
-        (Join-Path $env:LOCALAPPDATA "Programs\ExifTool"),
-        "C:\Tools",
-        "C:\Program Files\ExifTool"
-    )
-    $etSrc = $null
-    foreach ($n in @("ExifTool.exe", "exiftool.exe", "exiftool(-k).exe")) {
-        $etSrc = Find-ToolBinary $n $etExtra
-        if ($etSrc) { break }
-    }
-    if ($etSrc) {
-        $etDst = Join-Path $TargetToolsDir "ExifTool.exe"
-        Copy-Item -Path $etSrc -Destination $etDst -Force
-        Write-Host "  + Bundled ExifTool.exe from $etSrc"
-
-        $etFilesSrc = Join-Path (Split-Path -Parent $etSrc) "exiftool_files"
-        if (Test-Path $etFilesSrc) {
-            $etFilesDst = Join-Path $TargetToolsDir "exiftool_files"
-            if (Test-Path $etFilesDst) { Remove-Item -Recurse -Force $etFilesDst }
-            Copy-Item -Path $etFilesSrc -Destination $etFilesDst -Recurse -Force
-            Write-Host "  + Bundled exiftool_files\"
-        }
-    } else {
-        Write-Warning "ExifTool.exe was not found on this machine."
-    }
-
-    # yt-dlp (video/audio downloads for YouTube, Instagram, X, TikTok)
-    $ytExtra = @(
-        (Join-Path $root "dist\AetherDrop\tools"),
-        (Join-Path $env:LOCALAPPDATA "AetherDrop\tools"),
-        (Join-Path $env:LOCALAPPDATA "OrbitDrop\tools"),
-        (Join-Path $env:USERPROFILE "scoop\shims"),
-        "C:\ProgramData\chocolatey\bin",
-        "C:\Tools",
-        "C:\yt-dlp"
-    )
-    $ytSrc = Find-ToolBinary "yt-dlp.exe" $ytExtra
-    if ($ytSrc) {
-        $ytDst = Join-Path $TargetToolsDir "yt-dlp.exe"
-        if ([System.IO.Path]::GetFullPath($ytSrc) -ieq [System.IO.Path]::GetFullPath($ytDst)) {
-            Write-Host "  = yt-dlp.exe already in place"
-        } elseif (-not (Test-Path $ytDst) -or (Get-Item $ytDst).Length -ne (Get-Item $ytSrc).Length) {
-            Copy-Item -Path $ytSrc -Destination $ytDst -Force
-            Write-Host "  + Bundled yt-dlp.exe from $ytSrc"
-        } else {
-            Write-Host "  = yt-dlp.exe already up to date"
-        }
-    } else {
-        Write-Warning "yt-dlp.exe was not found on this machine."
-    }
-
-    # Optional OrbitDropCdr.exe
-    $cdr = Get-ChildItem -Path (Split-Path -Parent $root) -Recurse -Filter "OrbitDropCdr.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cdr) {
-        Copy-Item -Path $cdr.FullName -Destination (Join-Path $TargetToolsDir "OrbitDropCdr.exe") -Force
-        Write-Host "  + Bundled OrbitDropCdr.exe"
     }
 }
 
 Push-Location $root
 try {
     if (-not $SkipBuild) {
-        Write-Host "==> Building AetherDrop release binaries..." -ForegroundColor Cyan
-        $cargoArgs = @("build", "-p", "aetherdrop-app", "-p", "aetherdrop-shellmenu", "--release")
+        Write-Host "==> Building AetherDrop v$appVersion release binaries (--locked)..." -ForegroundColor Cyan
+        $cargoArgs = @("build", "-p", "aetherdrop-app", "-p", "aetherdrop-shellmenu", "--release", "--locked")
         if ($Offline) { $cargoArgs += "--offline" }
         & cargo @cargoArgs
         if ($LASTEXITCODE -ne 0) {
@@ -138,10 +117,7 @@ try {
         throw "Release binary not found at $exePath"
     }
 
-    Write-Host "==> Syncing tools into target\release\tools..." -ForegroundColor Cyan
-    Sync-BundledTools (Join-Path $releaseDir "tools")
-
-    Write-Host "==> Packaging portable release into $OutDir..." -ForegroundColor Cyan
+    Write-Host "==> Packaging release into $OutDir..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     Copy-Item -Path $exePath -Destination (Join-Path $OutDir "AetherDrop.exe") -Force
     $staleDll = Join-Path $OutDir "orbitdrop_shellmenu.dll"
@@ -151,30 +127,21 @@ try {
     if (Test-Path $dllPath) {
         Copy-Item -Path $dllPath -Destination (Join-Path $OutDir "aetherdrop_shellmenu.dll") -Force
     }
-    Sync-BundledTools (Join-Path $OutDir "tools")
 
-    # Smoke-test bundled portable tools
-    Write-Host "==> Verifying bundled portable tools..." -ForegroundColor Cyan
-    $pFfmpeg = Join-Path $OutDir "tools\ffmpeg.exe"
-    $pFfprobe = Join-Path $OutDir "tools\ffprobe.exe"
-    $pExif = Join-Path $OutDir "tools\ExifTool.exe"
-    $pYtdlp = Join-Path $OutDir "tools\yt-dlp.exe"
+    if (-not [string]::IsNullOrWhiteSpace($ToolsDir)) {
+        Write-Host "==> Verifying and bundling explicitly specified tools..." -ForegroundColor Cyan
+        Sync-VerifiedTools $ToolsDir $ToolChecksums (Join-Path $OutDir "tools")
+    }
 
-    if (Test-Path $pFfmpeg) {
-        $v = (& $pFfmpeg -version | Select-Object -First 1)
-        Write-Host "  [OK] $v" -ForegroundColor Green
-    }
-    if (Test-Path $pFfprobe) {
-        $v = (& $pFfprobe -version | Select-Object -First 1)
-        Write-Host "  [OK] $v" -ForegroundColor Green
-    }
-    if (Test-Path $pExif) {
-        $v = (& $pExif -ver)
-        Write-Host "  [OK] ExifTool v$v" -ForegroundColor Green
-    }
-    if (Test-Path $pYtdlp) {
-        $v = (& $pYtdlp --version)
-        Write-Host "  [OK] yt-dlp v$v" -ForegroundColor Green
+    $distDir = Split-Path -Parent $OutDir
+    $checksumLines = New-Object System.Collections.Generic.List[string]
+
+    foreach ($artifact in @((Join-Path $OutDir "AetherDrop.exe"), (Join-Path $OutDir "aetherdrop_shellmenu.dll"))) {
+        if (Test-Path $artifact) {
+            $hash = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+            $name = Split-Path -Leaf $artifact
+            $checksumLines.Add("$hash  $name")
+        }
     }
 
     $totalBytes = (Get-ChildItem -Path $OutDir -Recurse -File | Measure-Object -Property Length -Sum).Sum
@@ -184,31 +151,32 @@ try {
 
     if ($Installer) {
         Write-Host "==> Building Windows installer with Inno Setup 6..." -ForegroundColor Cyan
-        $iscc = Find-ToolBinary "ISCC.exe" @(
-            (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6"),
-            "C:\Program Files (x86)\Inno Setup 6",
-            "C:\Program Files\Inno Setup 6"
-        )
+        $iscc = Find-Iscc
         if (-not $iscc) {
             throw "Inno Setup 6 (ISCC.exe) not found. Install it with: winget install JRSoftware.InnoSetup"
         }
         $issPath = Join-Path $root "installer\AetherDrop.iss"
-        $distDir = Split-Path -Parent $OutDir
         & $iscc `
-            "/DAppVersion=1.0.5" `
-            "/DNumericVersion=1.0.5.0" `
+            "/DAppVersion=$appVersion" `
+            "/DNumericVersion=$numericVersion" `
             "/DSourceDir=$OutDir" `
             "/DOutputDir=$distDir" `
             $issPath
         if ($LASTEXITCODE -ne 0) {
             throw "ISCC.exe failed with exit code $LASTEXITCODE"
         }
-        $setupExe = Join-Path $distDir "AetherDrop-1.0.5-win-x64-setup.exe"
+        $setupExe = Join-Path $distDir "AetherDrop-$appVersion-win-x64-setup.exe"
         if (Test-Path $setupExe) {
             $setupMb = [Math]::Round((Get-Item $setupExe).Length / 1MB, 1)
+            $setupHash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToLowerInvariant()
+            $checksumLines.Add("$setupHash  AetherDrop-$appVersion-win-x64-setup.exe")
             Write-Host "Installer ready: $setupExe ($setupMb MB)" -ForegroundColor Green
         }
     }
+
+    $sumsPath = Join-Path $distDir "SHA256SUMS.txt"
+    Set-Content -Path $sumsPath -Value $checksumLines -Encoding ascii
+    Write-Host "Checksums written to: $sumsPath" -ForegroundColor Green
 } finally {
     Pop-Location
 }

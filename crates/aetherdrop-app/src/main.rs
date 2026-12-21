@@ -73,6 +73,25 @@ pub fn build_registry(
 }
 
 fn main() {
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("AetherDrop {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "--help" | "-h" => {
+                println!(
+                    "AetherDrop {} — Native Windows radial file workflow menu\n\n\
+                     Usage:\n  AetherDrop [OPTIONS]\n\n\
+                     Options:\n  -h, --help     Print help and exit\n  -V, --version  Print version and exit",
+                    env!("CARGO_PKG_VERSION")
+                );
+                return;
+            }
+            _ => {}
+        }
+    }
+
     // Ensure physical pixel coordinates match across GetCursorPos, IDropTarget, and GetDpiForMonitor
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

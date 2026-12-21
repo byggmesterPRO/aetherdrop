@@ -164,7 +164,6 @@ pub fn probe_ytdlp_formats(url: &str) -> Result<YtDlpMediaInfo, String> {
             "--no-playlist",
             "--no-warnings",
             "--skip-download",
-            "--no-check-certificates",
             "-J",
             url,
         ])
@@ -654,7 +653,6 @@ fn run_ytdlp_download(
             "--newline",
             "--progress",
             "--windows-filenames",
-            "--no-check-certificates",
             "--print-to-file",
             "after_move:%(filepath)s",
         ])

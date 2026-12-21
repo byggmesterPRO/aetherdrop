@@ -480,9 +480,13 @@ fn read_zip_entries(path: &Path) -> io::Result<BTreeMap<String, Vec<u8>>> {
         if entry.is_dir() {
             continue;
         }
+        let name = entry
+            .name()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?
+            .into_owned();
         let mut buf = Vec::with_capacity(entry.size() as usize);
         entry.read_to_end(&mut buf)?;
-        map.insert(entry.name().to_string(), buf);
+        map.insert(name, buf);
     }
     Ok(map)
 }

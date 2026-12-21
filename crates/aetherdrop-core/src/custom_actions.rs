@@ -216,7 +216,8 @@ pub fn has_file_placeholder(template: &str) -> bool {
         .any(|p| template.contains(p))
 }
 
-/// Quotes a path/token for Windows command lines when needed.
+/// Quotes a path/token for Windows command lines when needed, guarding against
+/// spaces and `cmd.exe` shell metacharacters.
 pub fn quote_win_arg(value: &str) -> String {
     if value.is_empty() {
         return "\"\"".to_string();
@@ -224,7 +225,13 @@ pub fn quote_win_arg(value: &str) -> String {
     if value.starts_with('"') && value.ends_with('"') && value.len() >= 2 {
         return value.to_string();
     }
-    if value.contains(' ') || value.contains('\t') || value.contains('&') || value.contains('(') || value.contains(')') {
+    let needs_quoting = value.chars().any(|c| {
+        matches!(
+            c,
+            ' ' | '\t' | '&' | '|' | '<' | '>' | '^' | '(' | ')' | '%' | '!' | ';' | ',' | '=' | '"'
+        )
+    });
+    if needs_quoting {
         format!("\"{}\"", value.replace('"', "\\\""))
     } else {
         value.to_string()
@@ -436,5 +443,14 @@ mod tests {
             full_out,
             "rar a \"C:\\My Photos\\cat pic.rar\" \"C:\\My Photos\\cat pic.png\""
         );
+    }
+
+    #[test]
+    fn quotes_windows_shell_metacharacters() {
+        assert_eq!(quote_win_arg("simple.txt"), "simple.txt");
+        assert_eq!(quote_win_arg("a|b.txt"), "\"a|b.txt\"");
+        assert_eq!(quote_win_arg("a&b^c.txt"), "\"a&b^c.txt\"");
+        assert_eq!(quote_win_arg("100%done.txt"), "\"100%done.txt\"");
+        assert_eq!(quote_win_arg("a;b<c>d.txt"), "\"a;b<c>d.txt\"");
     }
 }

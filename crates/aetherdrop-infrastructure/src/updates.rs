@@ -93,7 +93,7 @@ impl UpdateService {
                 "--max-time",
                 "15",
                 "-H",
-                "User-Agent: AetherDrop-Rust/1.0.5",
+                "User-Agent: AetherDrop-Rust/1.0.6",
                 "-H",
                 "Accept: application/vnd.github+json",
                 &url,

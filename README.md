@@ -210,7 +210,7 @@ cargo build --workspace --release
 .\package-release.ps1 -Installer
 ```
 
-Outputs are generated in `dist\AetherDrop\` (portable) and `dist\AetherDrop-1.0.5-win-x64-setup.exe` (installer).
+Outputs are generated in `dist\AetherDrop\` (portable) and `dist\AetherDrop-1.0.6-win-x64-setup.exe` (installer).
 
 ---
 

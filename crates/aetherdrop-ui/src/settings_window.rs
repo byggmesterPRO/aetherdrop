@@ -777,7 +777,7 @@ impl SettingsState {
                 );
                 b.info_banner(
                     96.0,
-                    "AetherDrop — Rust Native Edition v1.0.5",
+                    "AetherDrop — Rust Native Edition v1.0.6",
                     "Native Win32 + Direct2D + DirectWrite · MIT License · Everything runs locally on your PC with zero telemetry and zero uploads.",
                 );
                 b.credits_card();
@@ -855,7 +855,7 @@ impl SettingsState {
             );
             r.draw_text(
                 UiRect::new(54.0, 54.0, (sidebar_w - 62.0).max(80.0), 14.0),
-                "v1.0.5",
+                "v1.0.6",
                 10.5,
                 D2dRenderer::text_regular(),
                 tertiary_text(&pal),
