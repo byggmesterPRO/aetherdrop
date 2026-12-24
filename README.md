@@ -1,5 +1,7 @@
 # AetherDrop — Rust Native Edition
 
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/aetherdrop/)
+
 A native Windows implementation of the OrbitDrop concept, rebuilt from the ground up using Rust and Windows technologies.
 
 AetherDrop brings a radial workflow menu to Windows, allowing you to convert files, access useful tools, download online videos, add your own custom commands/scripts/apps to the Orbit wheel, and execute system actions directly from your desktop.
